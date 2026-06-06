@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система активности клана</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; user-select: none; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background-color: #1a1a1c; color: #fff; }
+        .main-wrapper { display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; padding: 20px; }
+        .clan-menu { width: 100%; max-width: 950px; height: 80vh; background: #242426; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; overflow: hidden; }
+        .top-navbar { background: #000000; display: flex; justify-content: space-between; align-items: center; padding: 10px 25px; min-height: 70px; border-bottom: 2px solid rgba(255, 255, 255, 0.05); }
+        .nav-tabs { display: flex; gap: 15px; }
+        .tab-btn { background: transparent; color: #8a8a8f; border: 2px solid transparent; padding: 10px 20px; font-size: 16px; font-weight: 600; cursor: pointer; border-radius: 12px; transition: 0.2s; }
+        .tab-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+        .tab-btn.active-tab { color: #fff; background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); }
+        .user-controls { display: flex; align-items: center; gap: 15px; }
+        .admin-panel-btn { background: rgba(255, 59, 48, 0.15); border: 1px solid rgb(255, 59, 48); color: rgb(255, 69, 58); padding: 8px 16px; border-radius: 10px; font-weight: bold; cursor: pointer; display: none; transition: 0.2s; }
+        .admin-panel-btn:hover { background: rgb(255, 59, 48); color: #fff; }
+        .auth-status-btn { background: #ffffff; color: #000; border: none; padding: 10px 20px; font-weight: 600; border-radius: 12px; cursor: pointer; transition: 0.2s; }
+        .auth-status-btn:hover { background: #e5e5ea; }
+        .content-body { flex: 1; padding: 25px; overflow-y: auto; }
+        .tab-content { display: none; }
+        .tab-content.active-content { display: block; }
+        .member-list { display: flex; flex-direction: column; gap: 12px; }
+        .member-card { background: rgba(255, 255, 255, 0.02); border: 2px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 18px 25px; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; }
+        .member-card:hover { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.04); }
+        .member-name { font-size: 18px; font-weight: 600; }
+        .member-info-group { display: flex; gap: 40px; font-size: 16px; }
+        .info-item span { color: #aeaeaf; margin-right: 4px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; }
+        .calendar-day { background: rgba(255, 255, 255, 0.01); border: 2px solid rgba(255, 255, 255, 0.12); border-radius: 14px; aspect-ratio: 1.4; padding: 12px; transition: 0.2s; }
+        .calendar-day:hover { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.25); }
+        .calendar-day.current-day { border-color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.05); }
+        .day-events { margin-top: 8px; font-size: 12px; color: #34c759; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+        .admin-box { background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255,255,255,0.08); padding: 20px; border-radius: 14px; margin-bottom: 20px; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 14px; color: #aeaeaf; margin-bottom: 5px; }
+        .form-group input, .form-group select { width: 100%; background: #1a1a1c; border: 1px solid rgba(255,255,255,0.15); padding: 10px; border-radius: 8px; color: #fff; outline: none; }
+        .form-group select option { background: #242426; }
+        .admin-btn { background: #34c759; color: #fff; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.2s; }
+        .admin-btn:hover { background: #28a745; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 100; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: 0.2s; }
+        .modal-overlay.open { opacity: 1; pointer-events: auto; }
+        .modal-window { background: #242426; border: 1px solid rgba(255, 255, 255, 0.1); padding: 30px; border-radius: 16px; width: 100%; max-width: 360px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+
+    <div class="main-wrapper">
+        <div class="clan-menu">
+            <div class="top-navbar">
+                <div class="nav-tabs">
+                    <button class="tab-btn active-tab" onclick="switchTab('members')">Список участников</button>
+                    <button class="tab-btn" onclick="switchTab('events')">Ивенты / Расписание</button>
+                </div>
+                <div class="user-controls">
+                    <button class="admin-panel-btn" id="adminPanelBtn" onclick="switchTab('admin')">Админ Панель</button>
+                    <button class="auth-status-btn" id="authBtn" onclick="openAuthModal()">Войти</button>
+                </div>
+            </div>
+
+            <div class="content-body">
+                <div id="members-tab" class="tab-content active-content">
+                    <div class="member-list" id="membersContainer"></div>
+                </div>
+
+                <div id="events-tab" class="tab-content">
+                    <h2 style="margin-bottom:20px; font-weight: 600; letter-spacing: 0.5px;">Июнь 2026</h2>
+                    <div class="calendar-grid" id="calendarGrid"></div>
+                </div>
+
+                <div id="admin-tab" class="tab-content">
+                    <div class="admin-box">
+                        <h3 style="color:#ff453a; margin-bottom:15px; font-weight: 600;">Управление ролями и Bounty</h3>
+                        <div class="form-group">
+                            <label>Выберите участника:</label>
+                            <select id="adminSelectUser"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Назначить роль:</label>
+                            <select id="adminSelectRole">
+                                <option value="Prime admin">Prime admin</option>
+                                <option value="Yung admin">Yung admin</option>
+                                <option value="Archmoder">Archmoder</option>
+                                <option value="Moder">Moder</option>
+                                <option value="Captain">Captain</option>
+                                <option value="Qhelper">Qhelper</option>
+                                <option value="Warden">Warden</option>
+                                <option value="Magister">Magister</option>
+                                <option value="Event creator">Event creator</option>
+                                <option value="HelperCaptain">HelperCaptain</option>
+                                <option value="voice acting">voice acting</option>
+                                <option value="Участник">Участник</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Изменить Bounty:</label>
+                            <input type="text" id="adminBountyInput" placeholder="Например: 50M">
+                        </div>
+                        <button class="admin-btn" onclick="updateUserAdmin()">Сохранить изменения</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="authModal">
+        <div class="modal-window">
+            <h2 id="modalTitle" style="margin-bottom:20px; text-align:center; font-weight: 600;">Авторизация</h2>
+            <div class="form-group">
+                <label>Никнейм</label>
+                <input type="text" id="authLogin" placeholder="Ваш ник">
+            </div>
+            <div class="form-group">
+                <label>Пароль</label>
+                <input type="password" id="authPassword" placeholder="Ваш пароль">
+            </div>
+            <button class="admin-btn" style="background:#0a84ff; margin-top:10px;" onclick="handleAuthSubmit()" id="authSubmitBtn">Войти</button>
+            <div style="text-align:center; margin-top:15px; font-size:13px; color:#0a84ff; cursor:pointer;" id="authToggleMode" onclick="toggleAuthMode()">Нет аккаунта? Зарегистрироваться</div>
+        </div>
+    </div>
+
+    <script>
+        let users = [
+            { username: "ГлавныйАдмин", role: "Prime admin", bounty: "100M" },
+            { username: "Игрок1", role: "Warden", bounty: "15M" }
+        ];
+        let events = { 5: "Клановый Рейд", 12: "Турнир" };
+        let currentUser = null;
+        let isRegisterMode = false;
+
+        function switchTab(name) {
+            document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active-content'));
+            document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active-tab'));
+            document.getElementById('adminPanelBtn').classList.remove('active-tab');
+            if(name === 'members') { document.getElementById('members-tab').classList.add('active-content'); document.querySelectorAll('.tab-btn')[0].classList.add('active-tab'); }
+            else if(name === 'events') { document.getElementById('events-tab').classList.add('active-content'); document.querySelectorAll('.tab-btn')[1].classList.add('active-tab'); }
+            else if(name === 'admin') { document.getElementById('admin-tab').classList.add('active-content'); document.getElementById('adminPanelBtn').classList.add('active-tab'); }
+        }
+
+        function renderMembers() {
+            const container = document.getElementById('membersContainer');
+            const select = document.getElementById('adminSelectUser');
+            if(!container) return;
+            container.innerHTML = ''; select.innerHTML = '';
+            users.forEach(u => {
+                container.innerHTML += `<div class="member-card"><div class="member-name">${u.username}</div><div class="member-info-group"><div class="info-item"><span>Роль:</span><strong>${u.role}</strong></div><div class="info-item"><span>Bounty:</span><strong>${u.bounty}</strong></div></div></div>`;
+                select.innerHTML += `<option value="${u.username}">${u.username}</option>`;
+            });
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            if(!grid) return; grid.innerHTML = '';
+            for (let i = 1; i <= 15; i++) {
+                let isCurrent = (i === 5) ? 'current-day' : '';
+                grid.innerHTML += `<div class="calendar-day ${isCurrent}"><div class="day-number">${i}</div><div class="day-events">${events[i] || ''}</div></div>`;
+            }
+        }
+
+        function openAuthModal() { document.getElementById('authModal').classList.add('open'); }
+        function closeAuthModal() { document.getElementById('authModal').classList.remove('open'); }
+        function toggleAuthMode() { isRegisterMode = !isRegisterMode; document.getElementById('modalTitle').innerText = isRegisterMode ? "Регистрация" : "Авторизация"; document.getElementById('authSubmitBtn').innerText = isRegisterMode ? "Создать аккаунт" : "Войти"; document.getElementById('authToggleMode').innerText = isRegisterMode ? "Есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться"; }
+
+        function handleAuthSubmit() {
+            const login = document.getElementById('authLogin').value.trim();
+            if(!login) return alert("Введите ник!");
+            if(isRegisterMode) {
+                if(users.find(u => u.username.toLowerCase() === login.toLowerCase())) return alert("Ник уже занят!");
+                let newUser = { username: login, role: "Участник", bounty: "0M" };
+                users.push(newUser); currentUser = newUser;
+            } else {
+                let user = users.find(u => u.username.toLowerCase() === login.toLowerCase());
+                if(!user) return alert("Пользователь не найден!");
+                currentUser = user;
+            }
+            document.getElementById('authBtn').innerText = `${currentUser.username} [${currentUser.role}]`;
+            checkAdminStatus(); renderMembers(); closeAuthModal();
+        }
+
+        function checkAdminStatus() {
+            const btn = document.getElementById('adminPanelBtn');
+            if(currentUser && (currentUser.role === "Prime admin" || currentUser.role === "Yung admin")) { btn.style.display = "block"; }
+            else { btn.style.display = "none"; }
+        }
+
+        function updateUserAdmin() {
+            const user = users.find(u => u.username === document.getElementById('adminSelectUser').value);
+            if(user) {
+                user.role = document.getElementById('adminSelectRole').value;
+                const b = document.getElementById('adminBountyInput').value.trim();
+                if(b) user.bounty = b;
+                alert("Данные успешно обновлены!"); renderMembers(); checkAdminStatus();
+            }
+        }
+
+        renderMembers(); renderCalendar();
+    </script>
+</body>
+</html>
